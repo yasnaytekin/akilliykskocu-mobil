@@ -4,7 +4,11 @@
   "webDir": "www",
   "server": {
     "url": "https://akilliykskocu.com.tr/index.html?kaynak=uygulama",
-    "errorPath": "cevrimdisi.html"
+    "errorPath": "cevrimdisi.html",
+    "allowNavigation": [
+      "akilliykskocu.com.tr",
+      "www.akilliykskocu.com.tr"
+    ]
   },
   "appendUserAgent": "AkilliYKSKocuUygulama/1.0",
   "backgroundColor": "#2746a6",
