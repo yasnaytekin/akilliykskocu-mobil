@@ -89,7 +89,8 @@ Site tarafı canlıya yüklendi (23 Aralık 2026). Anahtarlar girilene kadar uç
    | `ASC_ISSUER_ID` | sayfanın üstündeki Issuer ID |
    | `ASC_KEY_P8` | indirilen `AuthKey_....p8` dosyasının metni |
    | `APPLE_TEAM_ID` | Developer → Membership → Team ID |
-4. Push yap → Actions → iOS imzalı IPA üretir. *Run workflow* → "App Store Connect'e yükle" → derleme TestFlight'a düşer. Telefonuna TestFlight uygulamasından kur.
+4. Push'larda iOS yalnız imzasız derlenir (kod denetimi). TestFlight için: Actions → iOS → *Run workflow* → "App Store Connect'e yükle" işaretli. Derleme API anahtarıyla geçici bir dağıtım sertifikası ve App Store profili oluşturur, yükledikten sonra ikisini siler (`ci/imza.js`). Cihaz kaydı gerekmez. TestFlight'ta "Ekip" iç test grubu otomatik dağıtımlı; yeni sürüm işlenince TestFlight uygulamasına düşer.
+   - Not: GitHub'ın Mac makineleri bazen dolu oluyor; iş 15 dk içinde başlamazsa kendiliğinden iptal olur, *Re-run* yeter.
 5. **APNs anahtarı (iOS push):** Developer → **Keys → +** → *Apple Push Notifications service (APNs)*. `.p8` dosyasını sunucuda `backend/apns-anahtar.p8` olarak koy; Key ID'yi `uygulama-ayar.json` → `apns.anahtarKimlik`'e, Team ID'yi `apns.ekipKimlik`'e yaz.
 6. `apns.ekipKimlik` dolunca site `/.well-known/apple-app-site-association` dosyasını sunar (uygulama bağlantıları + şifre otomatik doldurma).
 
