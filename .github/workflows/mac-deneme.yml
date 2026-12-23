@@ -1,0 +1,13 @@
+# Hangi macOS makinesinin iş aldığını görmek için kısa deneme (elle çalıştırılır)
+name: Mac deneme
+on: workflow_dispatch
+jobs:
+  dene:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers; uname -m; ls -d /Applications/Xcode*.app
