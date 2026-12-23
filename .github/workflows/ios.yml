@@ -1,6 +1,7 @@
 # iOS derlemesi (Mac gerekmez: GitHub'ın macOS makinesinde çalışır)
-# - Apple secret'ları yoksa: imzasız derlenip kodun derlendiği doğrulanır
-# - Varsa: imzalı arşiv + IPA. Elle çalıştırıp "App Store Connect'e yükle" seçilirse TestFlight'a gider
+# - Push'larda: imzasız derlenip kodun derlendiği doğrulanır
+# - Elle çalıştırıp "App Store Connect'e yükle" seçilince: App Store imzası + TestFlight'a yükleme.
+#   Sertifika ve profil her seferinde API ile geçici oluşturulur, sonunda silinir (cihaz kaydı gerekmez).
 name: iOS
 
 on:
@@ -32,6 +33,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      IMZALI: ${{ (inputs.magazaya_yukle && secrets.ASC_KEY_ID != '') && 'evet' || 'hayir' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -65,56 +67,86 @@ jobs:
       - name: Capacitor eşitleme
         run: npx cap sync ios
 
-      - name: İmzasız derleme denetimi (Apple hesabı bağlanmadıysa)
-        if: env.ASC_KEY_ID == ''
+      # Push'larda ya da Apple anahtarı yokken: yalnız kodun derlendiği denetlenir
+      - name: İmzasız derleme denetimi
+        if: env.IMZALI != 'evet'
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/derleme.log" 2>&1 \
-            || { grep -E "error:|warning: .*Swift" "$RUNNER_TEMP/derleme.log" | head -60; tail -30 "$RUNNER_TEMP/derleme.log"; exit 1; }
+            || { grep -E "error:" "$RUNNER_TEMP/derleme.log" | head -60; tail -30 "$RUNNER_TEMP/derleme.log"; exit 1; }
           tail -15 "$RUNNER_TEMP/derleme.log"
 
+      # Elle çalıştırıp "App Store Connect'e yükle" seçilince: App Store imzası (cihaz kaydı gerekmez)
       - name: App Store Connect API anahtarı
-        if: env.ASC_KEY_ID != ''
+        if: env.IMZALI == 'evet'
         run: |
           mkdir -p "$RUNNER_TEMP/anahtar"
           echo "$ASC_KEY_P8" > "$RUNNER_TEMP/anahtar/AuthKey_$ASC_KEY_ID.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/anahtar/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
 
+      - name: Geçici dağıtım sertifikası ve App Store profili
+        if: env.IMZALI == 'evet'
+        run: |
+          I="$RUNNER_TEMP/imza"; mkdir -p "$I"
+          openssl req -new -newkey rsa:2048 -nodes -keyout "$I/anahtar.pem" -out "$I/istek.csr" \
+            -subj "/CN=Akilli YKS Kocu CI/O=$APPLE_TEAM_ID/C=TR" 2>/dev/null
+          node ci/imza.js hazirla "$I/istek.csr" "$I"
+          # Anahtar zinciri
+          KC="$RUNNER_TEMP/imza.keychain-db"; KP=$(openssl rand -hex 16)
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          openssl x509 -inform der -in "$I/sertifika.cer" -out "$I/sertifika.pem"
+          P12P=$(openssl rand -hex 8)
+          openssl pkcs12 -export -inkey "$I/anahtar.pem" -in "$I/sertifika.pem" -out "$I/imza.p12" -passout "pass:$P12P" -legacy 2>/dev/null \
+            || openssl pkcs12 -export -inkey "$I/anahtar.pem" -in "$I/sertifika.pem" -out "$I/imza.p12" -passout "pass:$P12P"
+          security import "$I/imza.p12" -P "$P12P" -A -t cert -f pkcs12 -k "$KC"
+          curl -fsSL -o "$I/wwdr.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer && security import "$I/wwdr.cer" -k "$KC" || true
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+          # Profil
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          UUID=$(node -p "require('$I/durum.json').profilUuid")
+          cp "$I/profil.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          node ci/imza.js proje "$I/durum.json"
+          echo "PROFIL_ADI=$(node -p "require('$I/durum.json').profilAdi")" >> "$GITHUB_ENV"
+
       - name: Arşivle (imzalı)
-        if: env.ASC_KEY_ID != ''
+        if: env.IMZALI == 'evet'
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION="$SURUM_ADI" CURRENT_PROJECT_VERSION="$SURUM_KODU" \
-            archive | tail -40
+            archive > "$RUNNER_TEMP/arsiv.log" 2>&1 \
+            || { grep -E "error:" "$RUNNER_TEMP/arsiv.log" | head -60; tail -30 "$RUNNER_TEMP/arsiv.log"; exit 1; }
+          tail -5 "$RUNNER_TEMP/arsiv.log"
 
-      - name: IPA çıkar / App Store Connect'e yükle
-        if: env.ASC_KEY_ID != ''
+      - name: IPA çıkar ve App Store Connect'e yükle
+        if: env.IMZALI == 'evet'
         run: |
-          HEDEF=export
-          if [ "${{ inputs.magazaya_yukle }}" = "true" ]; then HEDEF=upload; fi
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>$HEDEF</string>
+            <key>destination</key><string>upload</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>tr.com.akilliykskocu.app</key><string>$PROFIL_ADI</string>
+            </dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
       - name: Çıktıları sakla
-        if: env.ASC_KEY_ID != ''
+        if: env.IMZALI == 'evet'
         uses: actions/upload-artifact@v5
         with:
           name: ios-${{ env.SURUM_ADI }}-${{ env.SURUM_KODU }}
@@ -122,6 +154,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Anahtarı sil
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/anahtar"
+      - name: Geçici sertifikayı ve profili sil
+        if: always() && env.IMZALI == 'evet'
+        run: |
+          node ci/imza.js temizle "$RUNNER_TEMP/imza/durum.json" || true
+          security delete-keychain "$RUNNER_TEMP/imza.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/anahtar" "$RUNNER_TEMP/imza"
