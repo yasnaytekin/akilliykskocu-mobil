@@ -1,0 +1,39 @@
+{
+  "appId": "tr.com.akilliykskocu.app",
+  "appName": "Akıllı YKS Koçu",
+  "webDir": "www",
+  "server": {
+    "url": "https://akilliykskocu.com.tr/index.html?kaynak=uygulama",
+    "errorPath": "cevrimdisi.html"
+  },
+  "appendUserAgent": "AkilliYKSKocuUygulama/1.0",
+  "backgroundColor": "#2746a6",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "launchAutoHide": true,
+      "backgroundColor": "#2746a6",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "LocalNotifications": {
+      "iconColor": "#2746a6"
+    },
+    "SystemBars": {
+      "insetsHandling": "native"
+    }
+  }
+}

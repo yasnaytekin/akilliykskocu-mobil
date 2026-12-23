@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bildirim cubugu simgesi: tek renk (beyaz) kep. Android rengi sistem verir. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M256,116 L444,206 L256,296 L68,206 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M150,250 v72 c0,34 47,60 106,60 s106,-26 106,-60 v-72 l-40,19 v53 c0,17 -30,30 -66,30 s-66,-13 -66,-30 v-53 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M430,216 v92 h-22 v-92 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M419,332 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"/>
+</vector>

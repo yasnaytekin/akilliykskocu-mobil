@@ -1,0 +1,31 @@
+{
+  "_not": "Bu dosyayi backend/uygulama-ayar.json olarak kopyala ve doldur. Gizli bilgi icerir: git'e ve zip yedeklere koyma.",
+  "magazaSatis": false,
+  "fcm": {
+    "hizmetDosyasi": "firebase-hizmet.json"
+  },
+  "apns": {
+    "anahtarDosyasi": "apns-anahtar.p8",
+    "anahtarKimlik": "ABC123DEFG",
+    "ekipKimlik": "TEAMID1234",
+    "paketKimlik": "tr.com.akilliykskocu.app",
+    "gelistirme": false
+  },
+  "android": {
+    "paket": "tr.com.akilliykskocu.app",
+    "sha256": [
+      "AA:BB:...:FF (Play Console > Uygulama imzalama > SHA-256)",
+      "yukleme anahtarinin SHA-256 parmak izi"
+    ]
+  },
+  "hatirlatma": {
+    "saat": 19,
+    "dakika": 0
+  },
+  "apple": {
+    "magazaSatis": true,
+    "paket": "tr.com.akilliykskocu.app",
+    "servisKimlik": "tr.com.akilliykskocu.web",
+    "_not": "servisKimlik yalniz sitede Apple ile giris icin. Urun kimlikleri: hazirim_aylik, hazirim_yks, foy_paketi"
+  }
+}

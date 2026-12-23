@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bağlantı yok · Akıllı YKS Koçu</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #2746a6; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+  .kutu { max-width: 340px; }
+  .ikon { font-size: 56px; line-height: 1; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0 0 10px; }
+  p { font-size: 16px; line-height: 1.5; margin: 0 0 24px; opacity: .9; }
+  button {
+    font: inherit; font-weight: 600; font-size: 17px;
+    background: #fff; color: #2746a6; border: 0; border-radius: 12px;
+    padding: 14px 28px; min-width: 200px; cursor: pointer;
+  }
+  button:active { transform: scale(.98); }
+  .ipucu { margin-top: 28px; font-size: 14px; opacity: .75; }
+</style>
+</head>
+<body>
+  <div class="kutu">
+    <div class="ikon" aria-hidden="true">📶</div>
+    <h1>İnternet bağlantısı yok</h1>
+    <p>Programın, defterin ve soruların sunucuda saklanıyor. Bağlantı gelince kaldığın yerden devam edersin.</p>
+    <button type="button" id="dene">Tekrar dene</button>
+    <div class="ipucu" id="durum">Bağlantı gelince sayfa kendiliğinden açılır.</div>
+  </div>
+<script>
+  var SITE = 'https://akilliykskocu.com.tr/index.html?kaynak=uygulama';
+  function ac() { location.href = SITE; }
+  document.getElementById('dene').addEventListener('click', function () {
+    document.getElementById('durum').textContent = 'Bağlanılıyor…';
+    ac();
+  });
+  window.addEventListener('online', ac);
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+*.apk
+*.aab
+*.ipa
+*.xcarchive
+
+# Gizli dosyalar: ASLA git'e girmez (GitHub secret'larında durur)
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+.env
+uygulama-ayar.json
+firebase-hizmet.json
+
+# Capacitor'ın her eşitlemede yeniden ürettikleri (Windows'ta sembolik bağlar bozulur)
+ios/App/CapApp-SPM/symlinks/
+
+# Sistem
+.DS_Store
+Thumbs.db
+desktop.ini

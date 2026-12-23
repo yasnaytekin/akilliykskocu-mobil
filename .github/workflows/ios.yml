@@ -1,0 +1,127 @@
+# iOS derlemesi (Mac gerekmez: GitHub'ın macOS makinesinde çalışır)
+# - Apple secret'ları yoksa: imzasız derlenip kodun derlendiği doğrulanır
+# - Varsa: imzalı arşiv + IPA. Elle çalıştırıp "App Store Connect'e yükle" seçilirse TestFlight'a gider
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['site-yamasi/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      magazaya_yukle:
+        description: "App Store Connect'e yükle (TestFlight)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  derle:
+    # GitHub'ın macOS 26 makinesi; üzerindeki en yeni Xcode seçilir (aşağıdaki adım)
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: En yeni Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+
+      - name: Sürüm bilgisi
+        run: |
+          echo "SURUM_ADI=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          echo "SURUM_KODU=$(( 100 + ${{ github.run_number }} ))" >> "$GITHUB_ENV"
+
+      - name: "Uygulama kimliği (kullanıcı ajanı, sürüm, push desteği)"
+        run: |
+          PUSH=""; if [ -n "$ASC_KEY_ID" ]; then PUSH=" push"; fi
+          node -e "const f='capacitor.config.json',c=require('./'+f);c.appendUserAgent='AkilliYKSKocuUygulama/'+process.env.SURUM_ADI+process.argv[1];require('fs').writeFileSync(f,JSON.stringify(c,null,2))" "$PUSH"
+          grep appendUserAgent capacitor.config.json
+
+      - name: Capacitor eşitleme
+        run: npx cap sync ios
+
+      - name: İmzasız derleme denetimi (Apple hesabı bağlanmadıysa)
+        if: env.ASC_KEY_ID == ''
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/derleme.log" 2>&1 \
+            || { grep -E "error:|warning: .*Swift" "$RUNNER_TEMP/derleme.log" | head -60; tail -30 "$RUNNER_TEMP/derleme.log"; exit 1; }
+          tail -15 "$RUNNER_TEMP/derleme.log"
+
+      - name: App Store Connect API anahtarı
+        if: env.ASC_KEY_ID != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/anahtar"
+          echo "$ASC_KEY_P8" > "$RUNNER_TEMP/anahtar/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/anahtar/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      - name: Arşivle (imzalı)
+        if: env.ASC_KEY_ID != ''
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$SURUM_ADI" CURRENT_PROJECT_VERSION="$SURUM_KODU" \
+            archive | tail -40
+
+      - name: IPA çıkar / App Store Connect'e yükle
+        if: env.ASC_KEY_ID != ''
+        run: |
+          HEDEF=export
+          if [ "${{ inputs.magazaya_yukle }}" = "true" ]; then HEDEF=upload; fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$HEDEF</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Çıktıları sakla
+        if: env.ASC_KEY_ID != ''
+        uses: actions/upload-artifact@v5
+        with:
+          name: ios-${{ env.SURUM_ADI }}-${{ env.SURUM_KODU }}
+          path: ${{ runner.temp }}/ipa
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Anahtarı sil
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/anahtar"
