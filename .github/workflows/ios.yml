@@ -25,7 +25,7 @@ defaults:
 jobs:
   derle:
     # GitHub'ın macOS 26 makinesi; üzerindeki en yeni Xcode seçilir (aşağıdaki adım)
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
