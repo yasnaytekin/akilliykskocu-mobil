@@ -1,0 +1,29 @@
+# iOS derlemesi GitHub'ın Mac makinesini bulamadan düşerse ("not acquired by Runner") kendiliğinden yeniden başlatır.
+# Derleme hatasıyla düşen işe dokunmaz; en çok 4 kez dener.
+name: iOS yeniden dene
+on:
+  workflow_run:
+    workflows: [iOS]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  yeniden:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Makine bulunamadıysa yeniden başlat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          adim=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" -q '[.jobs[].steps | length] | add')
+          if [ "${adim:-0}" = "0" ]; then
+            echo "Mac makinesi bulunamamış, yeniden başlatılıyor"
+            sleep 30
+            gh run rerun "$RUN" -R "$REPO"
+          else
+            echo "Derleme adımlarında hata var, yeniden başlatılmadı"
+          fi
