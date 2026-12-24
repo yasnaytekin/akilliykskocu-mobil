@@ -9,6 +9,7 @@ import QuickLook
 import VisionKit
 import WebKit
 import AVFoundation
+import WidgetKit
 
 /// Akıllı YKS Koçu'na özel yerel özellikler (23.12.2026). Site JS'inden `Capacitor.Plugins.Yerel` olarak çağrılır
 /// (bkz. sitedeki app-kopru.js). Üçüncü taraf kütüphane yok.
@@ -31,7 +32,9 @@ public class YerelPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationController
         CAPPluginMethod(name: "biyometriDurum", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "biyometriKaydet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "biyometriOku", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "biyometriSil", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "biyometriSil", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetAnahtar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetYenile", returnType: CAPPluginReturnPromise)
     ]
 
     private var guncellemeGorevi: Task<Void, Never>?
@@ -321,6 +324,37 @@ public class YerelPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationController
 
     @objc func biyometriSil(_ call: CAPPluginCall) {
         SecItemDelete(tabanSorgu() as CFDictionary)
+        call.resolve()
+    }
+
+    // MARK: - Ana ekran widget'ları (25.12.2026)
+    // Sunucunun verdiği, yalnız widget uçlarını açan anahtar uygulamayla widget'ın ortak anahtarlık grubuna yazılır.
+    // Boş anahtar = çıkış: silinir. Her iki durumda widget'lar yenilenir.
+
+    static let widgetGrubu = "TLWD4H9V88.tr.com.akilliykskocu.ortak"
+
+    @objc func widgetAnahtar(_ call: CAPPluginCall) {
+        let anahtar = call.getString("anahtar") ?? ""
+        let sorgu: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "tr.com.akilliykskocu.widget",
+            kSecAttrAccount as String: "anahtar",
+            kSecAttrAccessGroup as String: YerelPlugin.widgetGrubu
+        ]
+        SecItemDelete(sorgu as CFDictionary)
+        if !anahtar.isEmpty {
+            var ek = sorgu
+            ek[kSecValueData as String] = Data(anahtar.utf8)
+            ek[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            let durum = SecItemAdd(ek as CFDictionary, nil)
+            if durum != errSecSuccess { call.reject("Widget anahtarı kaydedilemedi (\(durum))"); return }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
+    }
+
+    @objc func widgetYenile(_ call: CAPPluginCall) {
+        WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
 }

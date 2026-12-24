@@ -20,6 +20,7 @@
 		9575E84B30268400004C1ED7 /* YerelEklenti.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E84A302683F0004C1ED7 /* YerelEklenti.swift */; };
 		7A5C2026000000000000AA04 /* YKSSayac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA01 /* YKSSayac.swift */; };
 		7A5C2026000000000000AA05 /* YKSSayac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA03 /* YKSSayac.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7A5C2026000000000000AA18 /* Widgetlar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA17 /* Widgetlar.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -62,6 +63,7 @@
 		7A5C2026000000000000AA01 /* YKSSayac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YKSSayac.swift; sourceTree = "<group>"; };
 		7A5C2026000000000000AA02 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A5C2026000000000000AA03 /* YKSSayac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = YKSSayac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A5C2026000000000000AA17 /* Widgetlar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgetlar.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -123,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				7A5C2026000000000000AA01 /* YKSSayac.swift */,
+				7A5C2026000000000000AA17 /* Widgetlar.swift */,
 				7A5C2026000000000000AA02 /* Info.plist */,
 			);
 			path = YKSSayac;
@@ -251,6 +254,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A5C2026000000000000AA04 /* YKSSayac.swift in Sources */,
+				7A5C2026000000000000AA18 /* Widgetlar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -435,6 +439,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = YKSSayac/YKSSayac.entitlements;
 				INFOPLIST_FILE = YKSSayac/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -458,6 +463,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = YKSSayac/YKSSayac.entitlements;
 				INFOPLIST_FILE = YKSSayac/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (

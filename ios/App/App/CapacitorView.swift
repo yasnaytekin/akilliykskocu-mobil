@@ -19,6 +19,8 @@ public struct CapacitorView: UIViewControllerRepresentable {
 ///  - sitede en son açılan adresi saklar (bağlantı kopunca "Tekrar dene" oraya döner).
 class AnaViewController: CAPBridgeViewController {
     static let sonAdresAnahtari = "uyg_son_adres"
+    /// widget bağlantıları için açık olan görünüm
+    static weak var son: AnaViewController?
 
     let ustBant = UIView()
     let altBant = UIView()
@@ -29,6 +31,7 @@ class AnaViewController: CAPBridgeViewController {
     private var acilisBitti = false
 
     override open func capacitorDidLoad() {
+        AnaViewController.son = self
         bridge?.registerPluginInstance(YerelPlugin())
         bridge?.registerPluginInstance(AracPlugin())
         guard let wv = webView else { return }

@@ -14,5 +14,10 @@
 		<string>applinks:www.akilliykskocu.com.tr</string>
 		<string>webcredentials:akilliykskocu.com.tr</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)tr.com.akilliykskocu.app</string>
+		<string>$(AppIdentifierPrefix)tr.com.akilliykskocu.ortak</string>
+	</array>
 </dict>
 </plist>

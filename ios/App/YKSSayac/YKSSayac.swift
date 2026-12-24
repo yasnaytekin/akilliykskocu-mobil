@@ -283,5 +283,10 @@ struct YKSSayacWidget: Widget {
 
 @main
 struct YKSSayacPaketi: WidgetBundle {
-    var body: some Widget { YKSSayacWidget() }
+    var body: some Widget {
+        YKSSayacWidget()
+        GorevlerWidget()
+        HalkalarWidget()
+        BugunWidget()
+    }
 }
