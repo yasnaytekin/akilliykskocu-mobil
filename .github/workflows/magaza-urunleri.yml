@@ -1,0 +1,23 @@
+# App Store uygulama içi ürünlerini (abonelik + 2 yenilenmeyen ürün) App Store Connect API ile açar.
+# Elle çalıştırılır; tekrar çalıştırılırsa var olan ürünlere dokunmaz, eksik ayarları tamamlamaya çalışır.
+name: Mağaza ürünleri
+on: workflow_dispatch
+jobs:
+  urunler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ürünleri aç
+        run: |
+          mkdir -p "$RUNNER_TEMP/a"
+          echo "$ASC_KEY_P8" > "$RUNNER_TEMP/a/k.p8"
+          ASC_KEY_PATH="$RUNNER_TEMP/a/k.p8" node ci/urunler.js
+          rm -rf "$RUNNER_TEMP/a"
