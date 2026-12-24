@@ -5,6 +5,10 @@ import StoreKit
 import AuthenticationServices
 import LocalAuthentication
 import Security
+import QuickLook
+import VisionKit
+import WebKit
+import AVFoundation
 
 /// Akıllı YKS Koçu'na özel yerel özellikler (23.12.2026). Site JS'inden `Capacitor.Plugins.Yerel` olarak çağrılır
 /// (bkz. sitedeki app-kopru.js). Üçüncü taraf kütüphane yok.
@@ -318,5 +322,261 @@ public class YerelPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationController
     @objc func biyometriSil(_ call: CAPPluginCall) {
         SecItemDelete(tabanSorgu() as CFDictionary)
         call.resolve()
+    }
+}
+
+// MARK: - Araçlar (24.12.2026)
+
+
+/// Sitenin uygulamada düzgün çalışması için yerel araçlar. JS'te `Capacitor.Plugins.Arac`.
+///  - dosyaAc: siteden gelen dosyayı (PDF, resim) önizlemede açar; paylaş / Dosyalar'a kaydet oradan.
+///  - sayfaPdf: bir sayfayı (ör. slayt) arka planda açıp PDF'e çevirir, önizlemede açar.
+///  - yazdir: açık sayfayı iOS yazdırma ekranıyla yazdırır.
+///  - ekranYonu: ekranı yatay / dikey çevirir (slaytı büyütmek için).
+///  - ekranRenk: durum çubuğu ve alttaki şeridin rengi (sayfaya uysun).
+///  - kodOkut: kamerayla karekod okur (kitapçık / yaprak test optiği).
+@objc(AracPlugin)
+public class AracPlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDataSource, WKNavigationDelegate {
+    public let identifier = "AracPlugin"
+    public let jsName = "Arac"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "dosyaAc", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sayfaPdf", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "yazdir", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ekranYonu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ekranRenk", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "kodOkut", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var onizlemeURL: URL?
+    private var pdfGorunum: WKWebView?
+    private var pdfCagri: CAPPluginCall?
+    private var pdfAd = "sayfa.pdf"
+    private var pdfYatay = true
+    private var tarayici: KodTarayici?
+
+    // MARK: Dosya önizleme
+
+    private static func guvenliAd(_ s: String) -> String {
+        let t = s.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "-")
+        return t.isEmpty ? "dosya.pdf" : String(t.prefix(90))
+    }
+
+    private static func geciciYaz(_ veri: Data, _ ad: String) throws -> URL {
+        let klasor = FileManager.default.temporaryDirectory.appendingPathComponent("paylas", isDirectory: true)
+        try? FileManager.default.createDirectory(at: klasor, withIntermediateDirectories: true)
+        let url = klasor.appendingPathComponent(guvenliAd(ad))
+        try? FileManager.default.removeItem(at: url)
+        try veri.write(to: url, options: .atomic)
+        return url
+    }
+
+    private func onizle(_ url: URL) {
+        onizlemeURL = url
+        let ql = QLPreviewController()
+        ql.dataSource = self
+        bridge?.viewController?.present(ql, animated: true)
+    }
+
+    public func numberOfPreviewItems(in controller: QLPreviewController) -> Int { onizlemeURL == nil ? 0 : 1 }
+
+    public func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+        return (onizlemeURL ?? URL(fileURLWithPath: "/")) as NSURL
+    }
+
+    @objc func dosyaAc(_ call: CAPPluginCall) {
+        guard let b64 = call.getString("veri"), let veri = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else {
+            call.reject("Dosya okunamadı"); return
+        }
+        let ad = call.getString("ad") ?? "dosya.pdf"
+        DispatchQueue.main.async {
+            do { self.onizle(try Self.geciciYaz(veri, ad)); call.resolve() } catch { call.reject("Dosya kaydedilemedi") }
+        }
+    }
+
+    // MARK: Sayfayı PDF'e çevir
+
+    @objc func sayfaPdf(_ call: CAPPluginCall) {
+        guard let s = call.getString("url"), let url = URL(string: s) else { call.reject("Adres yok"); return }
+        pdfAd = call.getString("ad") ?? "sayfa.pdf"
+        pdfYatay = call.getBool("yatay") ?? true
+        DispatchQueue.main.async {
+            self.pdfCagri?.reject("Yeni PDF istendi")
+            self.pdfGorunum?.removeFromSuperview()
+            let ayar = WKWebViewConfiguration()
+            if let depo = self.bridge?.webView?.configuration.websiteDataStore { ayar.websiteDataStore = depo }
+            let boy = self.pdfYatay ? CGSize(width: 1123, height: 794) : CGSize(width: 794, height: 1123)
+            let wv = WKWebView(frame: CGRect(origin: CGPoint(x: -4000, y: 0), size: boy), configuration: ayar)
+            wv.navigationDelegate = self
+            self.bridge?.viewController?.view.addSubview(wv)
+            self.pdfGorunum = wv
+            self.pdfCagri = call
+            wv.load(URLRequest(url: url))
+        }
+    }
+
+    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === pdfGorunum else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.pdfUret(webView) }
+    }
+
+    public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard webView === pdfGorunum else { return }
+        pdfBitir(hata: "Sayfa açılamadı")
+    }
+
+    public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard webView === pdfGorunum else { return }
+        pdfBitir(hata: "Sayfa açılamadı")
+    }
+
+    private func pdfUret(_ wv: WKWebView) {
+        guard wv === pdfGorunum else { return }
+        let sayfa = pdfYatay ? CGRect(x: 0, y: 0, width: 841.8, height: 595.2) : CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
+        let r = UIPrintPageRenderer()
+        r.addPrintFormatter(wv.viewPrintFormatter(), startingAtPageAt: 0)
+        r.setValue(NSValue(cgRect: sayfa), forKey: "paperRect")
+        r.setValue(NSValue(cgRect: sayfa), forKey: "printableRect")
+        let veri = NSMutableData()
+        UIGraphicsBeginPDFContextToData(veri, sayfa, nil)
+        r.prepare(forDrawingPages: NSRange(location: 0, length: r.numberOfPages))
+        for i in 0..<r.numberOfPages {
+            UIGraphicsBeginPDFPage()
+            r.drawPage(at: i, in: UIGraphicsGetPDFContextBounds())
+        }
+        UIGraphicsEndPDFContext()
+        if r.numberOfPages == 0 || veri.length == 0 { pdfBitir(hata: "PDF oluşturulamadı"); return }
+        do {
+            let url = try Self.geciciYaz(veri as Data, pdfAd)
+            pdfBitir(hata: nil)
+            onizle(url)
+        } catch { pdfBitir(hata: "PDF kaydedilemedi") }
+    }
+
+    private func pdfBitir(hata: String?) {
+        if let c = pdfCagri { if let h = hata { c.reject(h) } else { c.resolve() } }
+        pdfCagri = nil
+        pdfGorunum?.navigationDelegate = nil
+        pdfGorunum?.removeFromSuperview()
+        pdfGorunum = nil
+    }
+
+    // MARK: Yazdır
+
+    @objc func yazdir(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let wv = self.bridge?.webView else { call.reject("Sayfa yok"); return }
+            let bilgi = UIPrintInfo(dictionary: nil)
+            bilgi.outputType = .general
+            bilgi.jobName = call.getString("ad") ?? "Akıllı YKS Koçu"
+            let pc = UIPrintInteractionController.shared
+            pc.printInfo = bilgi
+            pc.printFormatter = wv.viewPrintFormatter()
+            pc.present(animated: true) { _, _, _ in call.resolve() }
+        }
+    }
+
+    // MARK: Ekran yönü ve renkleri
+
+    @objc func ekranYonu(_ call: CAPPluginCall) {
+        let yatay = call.getBool("yatay") ?? false
+        DispatchQueue.main.async {
+            let sahne = self.bridge?.viewController?.view.window?.windowScene
+                ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            if let s = sahne {
+                s.requestGeometryUpdate(.iOS(interfaceOrientations: yatay ? .landscapeRight : .portrait)) { _ in }
+                self.bridge?.viewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            }
+            call.resolve()
+        }
+    }
+
+    private static func renk(_ s: String?) -> UIColor? {
+        guard var h = s?.trimmingCharacters(in: .whitespaces), h.hasPrefix("#") else { return nil }
+        h.removeFirst()
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+        return UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
+
+    @objc func ekranRenk(_ call: CAPPluginCall) {
+        let ust = Self.renk(call.getString("ust")), alt = Self.renk(call.getString("alt"))
+        let koyu = call.getBool("koyu") ?? false
+        Task { @MainActor in
+            (self.bridge?.viewController as? AnaViewController)?.renkAyarla(ust: ust, alt: alt, koyu: koyu)
+            call.resolve()
+        }
+    }
+
+    // MARK: Karekod
+
+    @objc func kodOkut(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard DataScannerViewController.isSupported else {
+                call.reject("Bu telefon karekod okumayı desteklemiyor. Kodu elle yaz.", "desteklenmiyor"); return
+            }
+            AVCaptureDevice.requestAccess(for: .video) { izin in
+                Task { @MainActor in
+                    guard izin, DataScannerViewController.isAvailable else {
+                        call.reject("Kameraya izin yok. Ayarlar > Akıllı YKS Koçu > Kamera'yı aç.", "izin"); return
+                    }
+                    guard let vc = self.bridge?.viewController else { call.reject("Ekran yok"); return }
+                    let t = KodTarayici { [weak self] kod in
+                        if let k = kod { call.resolve(["kod": k]) } else { call.resolve(["iptal": true]) }
+                        self?.tarayici = nil
+                    }
+                    self.tarayici = t
+                    t.goster(vc)
+                }
+            }
+        }
+    }
+}
+
+/// VisionKit karekod tarayıcısı: ilk okunan karekodu döndürür.
+@MainActor
+final class KodTarayici: NSObject, DataScannerViewControllerDelegate {
+    private let bitti: (String?) -> Void
+    private var tamam = false
+    private weak var gezgin: UINavigationController?
+
+    init(bitti: @escaping (String?) -> Void) { self.bitti = bitti }
+
+    func goster(_ vc: UIViewController) {
+        let tara = DataScannerViewController(
+            recognizedDataTypes: [.barcode(symbologies: [.qr])],
+            qualityLevel: .balanced,
+            recognizesMultipleItems: false,
+            isHighFrameRateTrackingEnabled: false,
+            isHighlightingEnabled: true)
+        tara.delegate = self
+        tara.navigationItem.title = "Karekodu okut"
+        tara.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+            self?.kapat(nil)
+        })
+        let nav = UINavigationController(rootViewController: tara)
+        nav.modalPresentationStyle = .fullScreen
+        gezgin = nav
+        vc.present(nav, animated: true) { try? tara.startScanning() }
+    }
+
+    private func kapat(_ kod: String?) {
+        if tamam { return }
+        tamam = true
+        let b = bitti
+        if let n = gezgin { n.dismiss(animated: true) { b(kod) } } else { b(kod) }
+    }
+
+    func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+        for oge in addedItems {
+            if case .barcode(let b) = oge, let s = b.payloadStringValue, !s.isEmpty {
+                dataScanner.stopScanning()
+                kapat(s)
+                return
+            }
+        }
+    }
+
+    func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+        kapat(nil)
     }
 }
