@@ -3,7 +3,7 @@
 // Her derlemede App Store Connect API ile geçici bir dağıtım sertifikası ve App Store profili oluşturur,
 // derleme bitince ikisini de siler. Yüklenen TestFlight / App Store sürümleri bundan etkilenmez.
 //
-//   node ci/imza.js hazirla <csr.pem> <cikti-klasoru>   -> sertifika.cer, profil.mobileprovision, durum.json
+//   node ci/imza.js hazirla <csr.pem> <cikti-klasoru>   -> sertifika.cer, profil(-widget).mobileprovision, durum.json
 //   node ci/imza.js proje <durum.json>                  -> Xcode projesinde App hedefini elle imzaya çevirir
 //   node ci/imza.js temizle <durum.json>                -> profili siler, sertifikayı iptal eder
 //
@@ -17,6 +17,9 @@ const PAKET = 'tr.com.akilliykskocu.app';
 const API = 'https://api.appstoreconnect.apple.com/v1';
 const PROJE = path.join(__dirname, '..', 'ios/App/App.xcodeproj/project.pbxproj');
 const HEDEF_RELEASE = '504EC3181FED79650016851F /* Release */ = {';
+// Ana ekran widget'ı (YKS sayacı) ayrı bir uzantı: kendi paket kimliği ve profili var
+const WIDGET_PAKET = PAKET + '.YKSSayac';
+const WIDGET_RELEASE = '7A5C2026000000000000AA15 /* Release */ = {';
 
 function b64url(b) { return Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); }
 
@@ -51,42 +54,71 @@ async function hazirla(csrYolu, cikti) {
     fs.writeFileSync(path.join(cikti, 'sertifika.cer'), Buffer.from(s.data.attributes.certificateContent, 'base64'));
     console.log('Dağıtım sertifikası:', s.data.attributes.serialNumber);
 
-    const b = await istek('GET', '/bundleIds?filter[identifier]=' + encodeURIComponent(PAKET) + '&limit=20');
-    const paket = (b.data || []).find(x => x.attributes.identifier === PAKET);
-    if (!paket) throw new Error('Paket kimliği bulunamadı: ' + PAKET);
+    const paket = await paketBul(PAKET, false);
+    const no = process.env.GITHUB_RUN_NUMBER || Date.now();
 
-    const ad = 'AYK App Store CI ' + (process.env.GITHUB_RUN_NUMBER || Date.now());
-    const p = await istek('POST', '/profiles', { data: { type: 'profiles',
-        attributes: { name: ad, profileType: 'IOS_APP_STORE' },
-        relationships: {
-            bundleId: { data: { type: 'bundleIds', id: paket.id } },
-            certificates: { data: [{ type: 'certificates', id: durum.sertifikaId }] }
-        } } });
+    const ad = 'AYK App Store CI ' + no;
+    const p = await profil(ad, paket.id, durum.sertifikaId);
     durum.profilId = p.data.id; durum.profilAdi = ad; durum.profilUuid = p.data.attributes.uuid; yaz();
     fs.writeFileSync(path.join(cikti, 'profil.mobileprovision'), Buffer.from(p.data.attributes.profileContent, 'base64'));
     console.log('App Store profili:', ad, durum.profilUuid);
+
+    const wpaket = await paketBul(WIDGET_PAKET, true);
+    const wad = 'AYK Widget CI ' + no;
+    const w = await profil(wad, wpaket.id, durum.sertifikaId);
+    durum.widget = { profilId: w.data.id, profilAdi: wad, profilUuid: w.data.attributes.uuid }; yaz();
+    fs.writeFileSync(path.join(cikti, 'profil-widget.mobileprovision'), Buffer.from(w.data.attributes.profileContent, 'base64'));
+    console.log('Widget profili:', wad, durum.widget.profilUuid);
+}
+
+async function paketBul(kimlik, yoksaOlustur) {
+    const b = await istek('GET', '/bundleIds?filter[identifier]=' + encodeURIComponent(kimlik) + '&limit=20');
+    let paket = (b.data || []).find(x => x.attributes.identifier === kimlik);
+    if (!paket && yoksaOlustur) {
+        const y = await istek('POST', '/bundleIds', { data: { type: 'bundleIds',
+            attributes: { identifier: kimlik, name: 'Akilli YKS Kocu Widget', platform: 'IOS' } } });
+        paket = y.data;
+        console.log('Paket kimliği oluşturuldu:', kimlik);
+    }
+    if (!paket) throw new Error('Paket kimliği bulunamadı: ' + kimlik);
+    return paket;
+}
+
+function profil(ad, paketId, sertifikaId) {
+    return istek('POST', '/profiles', { data: { type: 'profiles',
+        attributes: { name: ad, profileType: 'IOS_APP_STORE' },
+        relationships: {
+            bundleId: { data: { type: 'bundleIds', id: paketId } },
+            certificates: { data: [{ type: 'certificates', id: sertifikaId }] }
+        } } });
+}
+
+function elleImzala(s, baslik, profilAdi, etiket) {
+    const i = s.indexOf(baslik);
+    if (i < 0) throw new Error(etiket + ' hedefinin Release ayarı bulunamadı');
+    const j = s.indexOf('name = Release;', i);
+    let blok = s.slice(i, j);
+    if (!blok.includes('CODE_SIGN_STYLE = Automatic;')) throw new Error(etiket + ': CODE_SIGN_STYLE bulunamadı');
+    blok = blok.replace('CODE_SIGN_STYLE = Automatic;',
+        'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n' +
+        '\t\t\t\tDEVELOPMENT_TEAM = ' + process.env.APPLE_TEAM_ID + ';\n' +
+        '\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "' + profilAdi + '";');
+    console.log(etiket + ' hedefi elle imzaya çevrildi:', profilAdi);
+    return s.slice(0, i) + blok + s.slice(j);
 }
 
 function proje(durumYolu) {
     const d = JSON.parse(fs.readFileSync(durumYolu, 'utf8'));
     let s = fs.readFileSync(PROJE, 'utf8');
-    const i = s.indexOf(HEDEF_RELEASE);
-    if (i < 0) throw new Error('App hedefinin Release ayarı bulunamadı');
-    const j = s.indexOf('name = Release;', i);
-    let blok = s.slice(i, j);
-    if (!blok.includes('CODE_SIGN_STYLE = Automatic;')) throw new Error('CODE_SIGN_STYLE bulunamadı');
-    blok = blok.replace('CODE_SIGN_STYLE = Automatic;',
-        'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n' +
-        '\t\t\t\tDEVELOPMENT_TEAM = ' + process.env.APPLE_TEAM_ID + ';\n' +
-        '\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "' + d.profilAdi + '";');
-    fs.writeFileSync(PROJE, s.slice(0, i) + blok + s.slice(j));
-    console.log('App hedefi elle imzaya çevrildi:', d.profilAdi);
+    s = elleImzala(s, HEDEF_RELEASE, d.profilAdi, 'App');
+    if (d.widget) s = elleImzala(s, WIDGET_RELEASE, d.widget.profilAdi, 'Widget');
+    fs.writeFileSync(PROJE, s);
 }
 
 async function temizle(durumYolu) {
     if (!fs.existsSync(durumYolu)) return console.log('Temizlenecek bir şey yok');
     const d = JSON.parse(fs.readFileSync(durumYolu, 'utf8'));
-    for (const [yol, ad] of [[d.profilId && '/profiles/' + d.profilId, 'profil'], [d.sertifikaId && '/certificates/' + d.sertifikaId, 'sertifika']]) {
+    for (const [yol, ad] of [[d.profilId && '/profiles/' + d.profilId, 'profil'], [d.widget && '/profiles/' + d.widget.profilId, 'widget profili'], [d.sertifikaId && '/certificates/' + d.sertifikaId, 'sertifika']]) {
         if (!yol) continue;
         try { await istek('DELETE', yol); console.log('Silindi:', ad); }
         catch (e) { console.log('Silinemedi (' + ad + '):', e.message); }

@@ -109,8 +109,11 @@ jobs:
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           UUID=$(node -p "require('$I/durum.json').profilUuid")
           cp "$I/profil.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          WUUID=$(node -p "require('$I/durum.json').widget.profilUuid")
+          cp "$I/profil-widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$WUUID.mobileprovision"
           node ci/imza.js proje "$I/durum.json"
           echo "PROFIL_ADI=$(node -p "require('$I/durum.json').profilAdi")" >> "$GITHUB_ENV"
+          echo "WIDGET_PROFIL_ADI=$(node -p "require('$I/durum.json').widget.profilAdi")" >> "$GITHUB_ENV"
 
       - name: Arşivle (imzalı)
         if: env.IMZALI == 'evet'
@@ -136,6 +139,7 @@ jobs:
             <key>signingCertificate</key><string>Apple Distribution</string>
             <key>provisioningProfiles</key><dict>
               <key>tr.com.akilliykskocu.app</key><string>$PROFIL_ADI</string>
+              <key>tr.com.akilliykskocu.app.YKSSayac</key><string>$WIDGET_PROFIL_ADI</string>
             </dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
