@@ -345,7 +345,8 @@ public class AracPlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDataSou
         CAPPluginMethod(name: "yazdir", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ekranYonu", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ekranRenk", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "kodOkut", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "kodOkut", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sonAdres", returnType: CAPPluginReturnPromise)
     ]
 
     private var onizlemeURL: URL?
@@ -507,6 +508,12 @@ public class AracPlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDataSou
         }
     }
 
+    // MARK: Son açılan site adresi (çevrimdışı sayfasındaki "Tekrar dene" için)
+
+    @objc func sonAdres(_ call: CAPPluginCall) {
+        call.resolve(["adres": UserDefaults.standard.string(forKey: AnaViewController.sonAdresAnahtari) ?? ""])
+    }
+
     // MARK: Karekod
 
     @objc func kodOkut(_ call: CAPPluginCall) {
@@ -549,6 +556,16 @@ final class KodTarayici: NSObject, DataScannerViewControllerDelegate {
             isHighFrameRateTrackingEnabled: false,
             isHighlightingEnabled: true)
         tara.delegate = self
+        let cerceve = KareCerceve()
+        cerceve.translatesAutoresizingMaskIntoConstraints = false
+        tara.overlayContainerView.addSubview(cerceve)
+        NSLayoutConstraint.activate([
+            cerceve.topAnchor.constraint(equalTo: tara.overlayContainerView.topAnchor),
+            cerceve.bottomAnchor.constraint(equalTo: tara.overlayContainerView.bottomAnchor),
+            cerceve.leadingAnchor.constraint(equalTo: tara.overlayContainerView.leadingAnchor),
+            cerceve.trailingAnchor.constraint(equalTo: tara.overlayContainerView.trailingAnchor)
+        ])
+        cerceve.degisti = { [weak tara] kare in tara?.regionOfInterest = kare }
         tara.navigationItem.title = "Karekodu okut"
         tara.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
             self?.kapat(nil)
@@ -578,5 +595,64 @@ final class KodTarayici: NSObject, DataScannerViewControllerDelegate {
 
     func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
         kapat(nil)
+    }
+}
+
+
+/// Karekod tarayıcısının üstündeki çerçeve: ortada kare bir pencere, köşe işaretleri, altında ipucu.
+/// Karekod yalnız bu karenin içinde aranır (regionOfInterest).
+final class KareCerceve: UIView {
+    var degisti: ((CGRect) -> Void)?
+    private let golge = CAShapeLayer()
+    private let koseler = CAShapeLayer()
+    private let ipucu = UILabel()
+    private var sonKare = CGRect.zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        golge.fillRule = .evenOdd
+        golge.fillColor = UIColor.black.withAlphaComponent(0.55).cgColor
+        layer.addSublayer(golge)
+        koseler.strokeColor = UIColor.white.cgColor
+        koseler.fillColor = UIColor.clear.cgColor
+        koseler.lineWidth = 5
+        koseler.lineCap = .round
+        layer.addSublayer(koseler)
+        ipucu.text = "Kitapçığın son sayfasındaki karekodu\nçerçevenin içine getir"
+        ipucu.numberOfLines = 2
+        ipucu.textAlignment = .center
+        ipucu.textColor = .white
+        ipucu.font = .systemFont(ofSize: 16, weight: .semibold)
+        addSubview(ipucu)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) yok") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let k = min(bounds.width, bounds.height) * 0.68
+        let kare = CGRect(x: (bounds.width - k) / 2, y: (bounds.height - k) / 2 - 30, width: k, height: k)
+        let yol = UIBezierPath(rect: bounds)
+        yol.append(UIBezierPath(roundedRect: kare, cornerRadius: 22))
+        golge.frame = bounds
+        golge.path = yol.cgPath
+
+        let u: CGFloat = 36, r: CGFloat = 22
+        let ky = UIBezierPath()
+        let (x0, y0, x1, y1) = (kare.minX, kare.minY, kare.maxX, kare.maxY)
+        ky.move(to: CGPoint(x: x0, y: y0 + u)); ky.addLine(to: CGPoint(x: x0, y: y0 + r))
+        ky.addQuadCurve(to: CGPoint(x: x0 + r, y: y0), controlPoint: CGPoint(x: x0, y: y0)); ky.addLine(to: CGPoint(x: x0 + u, y: y0))
+        ky.move(to: CGPoint(x: x1 - u, y: y0)); ky.addLine(to: CGPoint(x: x1 - r, y: y0))
+        ky.addQuadCurve(to: CGPoint(x: x1, y: y0 + r), controlPoint: CGPoint(x: x1, y: y0)); ky.addLine(to: CGPoint(x: x1, y: y0 + u))
+        ky.move(to: CGPoint(x: x1, y: y1 - u)); ky.addLine(to: CGPoint(x: x1, y: y1 - r))
+        ky.addQuadCurve(to: CGPoint(x: x1 - r, y: y1), controlPoint: CGPoint(x: x1, y: y1)); ky.addLine(to: CGPoint(x: x1 - u, y: y1))
+        ky.move(to: CGPoint(x: x0 + u, y: y1)); ky.addLine(to: CGPoint(x: x0 + r, y: y1))
+        ky.addQuadCurve(to: CGPoint(x: x0, y: y1 - r), controlPoint: CGPoint(x: x0, y: y1)); ky.addLine(to: CGPoint(x: x0, y: y1 - u))
+        koseler.frame = bounds
+        koseler.path = ky.cgPath
+
+        ipucu.frame = CGRect(x: 20, y: kare.maxY + 24, width: bounds.width - 40, height: 48)
+        if kare != sonKare { sonKare = kare; degisti?(kare) }
     }
 }

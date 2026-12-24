@@ -11,7 +11,7 @@
     ]
   },
   "appendUserAgent": "AkilliYKSKocuUygulama/1.0",
-  "backgroundColor": "#2746a6",
+  "backgroundColor": "#1b1848",
   "android": {
     "allowMixedContent": false
   },
@@ -20,9 +20,9 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 2000,
+      "launchShowDuration": 300,
       "launchAutoHide": true,
-      "backgroundColor": "#2746a6",
+      "backgroundColor": "#1b1848",
       "showSpinner": false,
       "androidScaleType": "CENTER_CROP"
     },
