@@ -164,15 +164,15 @@ struct SayacGorunum: View {
     }
 
     func kucuk(_ gun: Int) -> some View {
-        let sut = 36, sat = 36
+        let sut = 40, sat = 40
         let sayi = String(gun)
         var kir = Set<Int>(), keh = Set<Int>()
         let ust = Yazi.genislik("YKS'YE")
-        kir.formUnion(Yazi.noktalar("YKS'YE", x: (sut - ust) / 2, y: 2).0)
+        kir.formUnion(Yazi.noktalar("YKS'YE", x: (sut - ust) / 2, y: 4).0)
         let sg = Yazi.genislik(sayi, olc: 2)
-        kir.formUnion(Yazi.noktalar(sayi, x: (sut - sg) / 2, y: 12, olc: 2).0)
+        kir.formUnion(Yazi.noktalar(sayi, x: (sut - sg) / 2, y: 14, olc: 2).0)
         let alt = Yazi.genislik("GÜN")
-        keh.formUnion(Yazi.noktalar("GÜN", x: (sut - alt) / 2, y: 29).0)
+        keh.formUnion(Yazi.noktalar("GÜN", x: (sut - alt) / 2, y: 31).0)
         return LedPano(sutun: sut, satir: sat, kirmizi: kir, kehribar: keh)
             .padding(2)
     }
@@ -181,10 +181,12 @@ struct SayacGorunum: View {
         let sut = 88, sat = 36
         let sayi = String(gun)
         var kir = Set<Int>(), keh = Set<Int>()
-        kir.formUnion(Yazi.noktalar("YKS'YE", x: 4, y: 3).0)
-        let r = Yazi.noktalar(sayi, x: 3, y: 13, olc: 3)
+        let toplam = Yazi.genislik(sayi, olc: 3) + 5 + Yazi.genislik("KALDI")
+        let x0 = max(2, (sut - toplam) / 2)
+        kir.formUnion(Yazi.noktalar("YKS'YE", x: x0 + 1, y: 3).0)
+        let r = Yazi.noktalar(sayi, x: x0, y: 13, olc: 3)
         kir.formUnion(r.0)
-        let sagX = 3 + r.1 + 4
+        let sagX = x0 + r.1 + 5
         keh.formUnion(Yazi.noktalar("GÜN", x: sagX, y: 19).0)
         kir.formUnion(Yazi.noktalar("KALDI", x: sagX, y: 27).0)
         return LedPano(sutun: sut, satir: sat, kirmizi: kir, kehribar: keh)
