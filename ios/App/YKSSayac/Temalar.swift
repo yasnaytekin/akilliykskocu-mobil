@@ -552,12 +552,8 @@ struct TemaSayacGorunum: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ust).font(t.govde(13)).foregroundStyle(p.soluk)
-                SayacRakami(tema: t, gun: h.gun, boy: t == .kagit ? 44 : 52)
-                Text(alt).font(t.govde(13)).foregroundStyle(p.yazi)
-                Spacer(minLength: 4)
-                TemaCubuk(tema: t, oran: h.oran, yukseklik: t == .site ? 6 : 8)
-                Text("hazırlığın %\(Int((h.oran * 100).rounded())) geride").font(t.govde(10)).foregroundStyle(p.soluk).lineLimit(1)
-                    .padding(.top, 3)
+                SayacRakami(tema: t, gun: h.gun, boy: t == .kagit ? 50 : 60)
+                Text(alt).font(t.govde(14)).foregroundStyle(p.yazi)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .widgetURL(Ortak.baglanti("/programim.html"))
