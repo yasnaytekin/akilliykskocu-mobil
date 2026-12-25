@@ -288,5 +288,6 @@ struct YKSSayacPaketi: WidgetBundle {
         GorevlerWidget()
         HalkalarWidget()
         BugunWidget()
+        TemaSayacWidget()
     }
 }

@@ -21,6 +21,15 @@
 		7A5C2026000000000000AA04 /* YKSSayac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA01 /* YKSSayac.swift */; };
 		7A5C2026000000000000AA05 /* YKSSayac.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA03 /* YKSSayac.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7A5C2026000000000000AA18 /* Widgetlar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA17 /* Widgetlar.swift */; };
+		7A5C2026000000000000AA20 /* Temalar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA19 /* Temalar.swift */; };
+		7A5C2026000000000000AA22 /* Poppins-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA21 /* Poppins-Bold.ttf */; };
+		7A5C2026000000000000AA24 /* Poppins-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA23 /* Poppins-Medium.ttf */; };
+		7A5C2026000000000000AA26 /* Montserrat-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA25 /* Montserrat-Bold.ttf */; };
+		7A5C2026000000000000AA28 /* Montserrat-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA27 /* Montserrat-Medium.ttf */; };
+		7A5C2026000000000000AA30 /* ArchivoBlack-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA29 /* ArchivoBlack-Regular.ttf */; };
+		7A5C2026000000000000AA32 /* dither.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA31 /* dither.png */; };
+		7A5C2026000000000000AA34 /* doku_fotokopi.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA33 /* doku_fotokopi.png */; };
+		7A5C2026000000000000AA36 /* doku_murekkep.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C2026000000000000AA35 /* doku_murekkep.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +73,15 @@
 		7A5C2026000000000000AA02 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A5C2026000000000000AA03 /* YKSSayac.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = YKSSayac.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A5C2026000000000000AA17 /* Widgetlar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgetlar.swift; sourceTree = "<group>"; };
+		7A5C2026000000000000AA19 /* Temalar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Temalar.swift; sourceTree = "<group>"; };
+		7A5C2026000000000000AA21 /* Poppins-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Poppins-Bold.ttf; sourceTree = "<group>"; };
+		7A5C2026000000000000AA23 /* Poppins-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Poppins-Medium.ttf; sourceTree = "<group>"; };
+		7A5C2026000000000000AA25 /* Montserrat-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Montserrat-Bold.ttf; sourceTree = "<group>"; };
+		7A5C2026000000000000AA27 /* Montserrat-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Montserrat-Medium.ttf; sourceTree = "<group>"; };
+		7A5C2026000000000000AA29 /* ArchivoBlack-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = ArchivoBlack-Regular.ttf; sourceTree = "<group>"; };
+		7A5C2026000000000000AA31 /* dither.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = dither.png; sourceTree = "<group>"; };
+		7A5C2026000000000000AA33 /* doku_fotokopi.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = doku_fotokopi.png; sourceTree = "<group>"; };
+		7A5C2026000000000000AA35 /* doku_murekkep.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = doku_murekkep.png; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -125,6 +143,15 @@
 			isa = PBXGroup;
 			children = (
 				7A5C2026000000000000AA01 /* YKSSayac.swift */,
+				7A5C2026000000000000AA19 /* Temalar.swift */,
+				7A5C2026000000000000AA21 /* Poppins-Bold.ttf */,
+				7A5C2026000000000000AA23 /* Poppins-Medium.ttf */,
+				7A5C2026000000000000AA25 /* Montserrat-Bold.ttf */,
+				7A5C2026000000000000AA27 /* Montserrat-Medium.ttf */,
+				7A5C2026000000000000AA29 /* ArchivoBlack-Regular.ttf */,
+				7A5C2026000000000000AA31 /* dither.png */,
+				7A5C2026000000000000AA33 /* doku_fotokopi.png */,
+				7A5C2026000000000000AA35 /* doku_murekkep.png */,
 				7A5C2026000000000000AA17 /* Widgetlar.swift */,
 				7A5C2026000000000000AA02 /* Info.plist */,
 			);
@@ -231,6 +258,14 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7A5C2026000000000000AA22 /* Poppins-Bold.ttf in Resources */,
+				7A5C2026000000000000AA24 /* Poppins-Medium.ttf in Resources */,
+				7A5C2026000000000000AA26 /* Montserrat-Bold.ttf in Resources */,
+				7A5C2026000000000000AA28 /* Montserrat-Medium.ttf in Resources */,
+				7A5C2026000000000000AA30 /* ArchivoBlack-Regular.ttf in Resources */,
+				7A5C2026000000000000AA32 /* dither.png in Resources */,
+				7A5C2026000000000000AA34 /* doku_fotokopi.png in Resources */,
+				7A5C2026000000000000AA36 /* doku_murekkep.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -254,6 +289,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A5C2026000000000000AA04 /* YKSSayac.swift in Sources */,
+				7A5C2026000000000000AA20 /* Temalar.swift in Sources */,
 				7A5C2026000000000000AA18 /* Widgetlar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

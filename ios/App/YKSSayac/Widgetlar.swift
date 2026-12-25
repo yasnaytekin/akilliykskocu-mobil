@@ -106,6 +106,7 @@ struct GorevIsaretle: AppIntent {
 struct HesapGiris: TimelineEntry {
     let date: Date
     let durum: Ortak.Durum
+    var tema: WTema = .site
 }
 
 struct HesapSaglayici: TimelineProvider {
@@ -145,23 +146,6 @@ enum Renk {
     }
 }
 
-struct Halka: View {
-    let skor: Int?
-    var kalin: CGFloat = 6
-    var yaziBoyu: CGFloat = 13
-    var body: some View {
-        ZStack {
-            Circle().stroke(Color.primary.opacity(0.1), lineWidth: kalin)
-            if let s = skor {
-                Circle().trim(from: 0, to: CGFloat(s) / 100)
-                    .stroke(Renk.bant(s), style: StrokeStyle(lineWidth: kalin, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            Text(skor.map { "%\($0)" } ?? "–").font(.system(size: yaziBoyu, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
-        }
-    }
-}
-
 /// "Matematik · Temel Kavramlar — 1. Bölüm (konu + 62 soru)" → ("Temel Kavramlar — 1. Bölüm", "Matematik · 62 soru")
 func gorevParcala(_ g: WGorev) -> (String, String) {
     var m = g.metin
@@ -176,12 +160,16 @@ func gorevParcala(_ g: WGorev) -> (String, String) {
     return (m, [ders, soru].filter { !$0.isEmpty }.joined(separator: " · "))
 }
 
+
 struct GirisYok: View {
+    var tema: WTema = .site
+    @Environment(\.colorScheme) var cs
     var body: some View {
+        let p = tema.palet(cs)
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: "person.crop.circle.badge.questionmark").font(.title2).foregroundStyle(Renk.mavi)
-            Text("Giriş yap").font(.headline)
-            Text("Akıllı YKS Koçu uygulamasını açıp hesabına gir; bu kutu dolsun.").font(.caption).foregroundStyle(.secondary)
+            Image(systemName: "person.crop.circle.badge.questionmark").font(.title2).foregroundStyle(tema == .site ? p.vurgu : p.yazi)
+            Text("Giriş yap").font(tema.baslik(16)).foregroundStyle(p.yazi)
+            Text("Akıllı YKS Koçu uygulamasını açıp hesabına gir; bu kutu dolsun.").font(tema.govde(11)).foregroundStyle(p.soluk)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .widgetURL(Ortak.baglanti("/giris.html"))
@@ -190,26 +178,76 @@ struct GirisYok: View {
 
 // MARK: - 1) Bugünün görevleri
 
+struct SatirZemin: ViewModifier {
+    let tema: WTema
+    let bitti: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if tema == .kagit { content.kagitSerit(katli: bitti) } else { content }
+    }
+}
+
 struct GorevSatiri: View {
     let g: WGorev
+    var tema: WTema = .site
+    var altGoster = true
+    var sira = 0
+    @Environment(\.colorScheme) var cs
     var body: some View {
         let parca = gorevParcala(g)
-        let baslik = parca.0, alt = parca.1
+        let p = tema.palet(cs)
+        let yazi = tema == .kagit ? Kagit.murekkep : p.yazi
+        let soluk = tema == .kagit ? Kagit.murekkep.opacity(0.6) : p.soluk
         HStack(spacing: 10) {
             Button(intent: GorevIsaretle(gorevId: g.id)) {
-                Image(systemName: g.bitti ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(g.bitti ? Renk.bant(100) : Color.secondary)
+                TemaKutu(tema: tema, bitti: g.bitti, boy: 20, tohum: sira + 1)
             }
             .buttonStyle(.plain)
             Link(destination: Ortak.baglanti(g.url ?? "/programim.html")) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(baslik).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                        .strikethrough(g.bitti, color: .secondary).foregroundStyle(g.bitti ? Color.secondary : Color.primary)
-                    if !alt.isEmpty { Text(alt).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(parca.0).font(tema.baslik(13)).lineLimit(1)
+                        .strikethrough(g.bitti, color: soluk).foregroundStyle(g.bitti ? soluk : yazi)
+                    if altGoster && !parca.1.isEmpty { Text(parca.1).font(tema.govde(10.5)).foregroundStyle(soluk).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(SatirZemin(tema: tema, bitti: g.bitti))
             }
+        }
+        .rotationEffect(.degrees(tema == .fotokopi ? (sira % 2 == 0 ? -0.7 : 0.5) : 0))
+    }
+}
+
+struct GorevListesi: View {
+    let v: WVeri
+    let tema: WTema
+    let buyuk: Bool
+    @Environment(\.colorScheme) var cs
+    var body: some View {
+        let p = tema.palet(cs)
+        let yap = v.gorevler.filter { $0.bitti }.count, top = v.gorevler.count
+        let sinir = buyuk ? 7 : 3
+        let cubuk = top > 0 && (buyuk || tema != .kagit)
+        VStack(alignment: .leading, spacing: buyuk ? 9 : (tema == .kagit ? 6 : 7)) {
+            HStack(alignment: .center) {
+                TemaBaslik(tema: tema, metin: "Bugün", boy: 17)
+                Spacer()
+                if top > 0 { TemaRozet(tema: tema, metin: "\(yap)/\(top)") }
+            }
+            if cubuk { TemaCubuk(tema: tema, oran: CGFloat(yap) / CGFloat(max(top, 1)), tamam: yap == top, yukseklik: tema == .site ? 5 : 6) }
+            if v.gorevler.isEmpty {
+                Text("Bugün için görev yok. Programını oluşturunca burada görünür.").font(tema.govde(12)).foregroundStyle(p.soluk)
+            } else if v.gorevler.count == 1 && v.gorevler[0].tur == "tatil" {
+                Text(v.gorevler[0].metin).font(tema.govde(13)).foregroundStyle(p.soluk)
+            } else {
+                // önce bitmeyenler, sonra bitenler
+                let sirali = v.gorevler.filter { !$0.bitti } + v.gorevler.filter { $0.bitti }
+                ForEach(Array(sirali.prefix(sinir).enumerated()), id: \.element) { i, g in
+                    GorevSatiri(g: g, tema: tema, altGoster: buyuk || tema != .kagit, sira: i)
+                }
+                if sirali.count > sinir {
+                    Link(destination: Ortak.baglanti("/programim.html")) { Text("+\(sirali.count - sinir) görev daha").font(tema.govde(10)).foregroundStyle(p.soluk) }
+                }
+            }
+            Spacer(minLength: 0)
         }
     }
 }
@@ -220,7 +258,7 @@ struct GorevlerGorunum: View {
     var body: some View {
         switch giris.durum {
         case .girisYok:
-            if aile == .accessoryCircular || aile == .accessoryRectangular { Text("Giriş yap").font(.caption) } else { GirisYok() }
+            if aile == .accessoryCircular || aile == .accessoryRectangular { Text("Giriş yap").font(.caption) } else { GirisYok(tema: giris.tema) }
         case .veri(let v):
             let yap = v.gorevler.filter { $0.bitti }.count, top = v.gorevler.count
             switch aile {
@@ -236,35 +274,7 @@ struct GorevlerGorunum: View {
                 }
                 .widgetURL(Ortak.baglanti("/programim.html"))
             default:
-                let sinir = aile == .systemLarge ? 7 : 3
-                VStack(alignment: .leading, spacing: aile == .systemLarge ? 9 : 7) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Bugün").font(.system(size: 17, weight: .bold)).foregroundStyle(Renk.lacivert)
-                        Spacer()
-                        Text(top == 0 ? "" : "\(yap)/\(top)").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(yap == top && top > 0 ? Renk.bant(100) : Renk.mavi)
-                    }
-                    if top > 0 {
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.primary.opacity(0.08))
-                                Capsule().fill(yap == top ? Renk.bant(100) : Renk.mavi).frame(width: geo.size.width * CGFloat(yap) / CGFloat(top))
-                            }
-                        }.frame(height: 5)
-                    }
-                    if v.gorevler.isEmpty {
-                        Text("Bugün için görev yok. Programını oluşturunca burada görünür.").font(.caption).foregroundStyle(.secondary)
-                    } else if v.gorevler.count == 1 && v.gorevler[0].tur == "tatil" {
-                        Text(v.gorevler[0].metin).font(.callout).foregroundStyle(.secondary)
-                    } else {
-                        // önce bitmeyenler, sonra bitenler
-                        let sirali = v.gorevler.filter { !$0.bitti } + v.gorevler.filter { $0.bitti }
-                        ForEach(sirali.prefix(sinir), id: \.self) { GorevSatiri(g: $0) }
-                        if sirali.count > sinir {
-                            Link(destination: Ortak.baglanti("/programim.html")) { Text("+\(sirali.count - sinir) görev daha").font(.caption2).foregroundStyle(.secondary) }
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
+                GorevListesi(v: v, tema: giris.tema, buyuk: aile == .systemLarge)
             }
         }
     }
@@ -272,16 +282,70 @@ struct GorevlerGorunum: View {
 
 struct GorevlerWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Gorevler", provider: HesapSaglayici()) { g in
-            GorevlerGorunum(giris: g).containerBackground(.fill.tertiary, for: .widget)
+        AppIntentConfiguration(kind: "Gorevler", intent: TemaSecimi.self, provider: TemaliSaglayici()) { g in
+            GorevlerGorunum(giris: g).containerBackground(for: .widget) { TemaZemin(tema: g.tema, tur: .gorevler) }
         }
         .configurationDisplayName("Bugünün görevleri")
-        .description("Programındaki bugünün görevleri. Dokunarak işaretle.")
+        .description("Programındaki bugünün görevleri. Dokunarak işaretle. Temasını düzenleyerek seç.")
         .supportedFamilies([.systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
     }
 }
 
 // MARK: - 2) Başarı halkaları
+
+struct HalkaKucuk: View {
+    let v: WVeri
+    let tema: WTema
+    @Environment(\.colorScheme) var cs
+    var body: some View {
+        let p = tema.palet(cs)
+        VStack(spacing: 8) {
+            TemaHalka(tema: tema, skor: v.ortalama, kalin: 11, yazi: 24).frame(width: 92, height: 92)
+            VStack(spacing: 0) {
+                Text("Başarı ortalaman").font(tema.baslik(12)).foregroundStyle(p.yazi)
+                Text(v.olculen > 0 ? "\(v.olculen) konu ölçüldü" : "Henüz ölçülmedi").font(tema.govde(10.5)).foregroundStyle(p.soluk)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .widgetURL(Ortak.baglanti("/karne.html"))
+    }
+}
+
+struct HalkaIzgarasi: View {
+    let v: WVeri
+    let tema: WTema
+    let buyuk: Bool
+    @Environment(\.colorScheme) var cs
+    var body: some View {
+        let p = tema.palet(cs)
+        let n = buyuk ? 6 : 4
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center) {
+                TemaBaslik(tema: tema, metin: "Başarı halkaların", boy: 15)
+                Spacer()
+                if let o = v.ortalama { TemaRozet(tema: tema, metin: "ort. %\(o)") }
+            }
+            if v.halkalar.isEmpty {
+                Text("Her konuda 5 soru çözdükçe halkaların burada dolar.").font(tema.govde(12)).foregroundStyle(p.soluk)
+                Spacer(minLength: 0)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: buyuk ? 3 : 4), spacing: 10) {
+                    ForEach(v.halkalar.prefix(n), id: \.self) { h in
+                        Link(destination: Ortak.baglanti(h.id.map { "/konu.html?id=" + $0 } ?? "/karne.html")) {
+                            VStack(spacing: 4) {
+                                TemaHalka(tema: tema, skor: h.skor, kalin: buyuk ? 8 : 6, yazi: buyuk ? 15 : 12)
+                                    .frame(width: buyuk ? 68 : 50, height: buyuk ? 68 : 50)
+                                Text(h.ad).font(tema.govde(10)).foregroundStyle(p.yazi).lineLimit(2).multilineTextAlignment(.center)
+                                    .frame(height: 26, alignment: .top)
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
 
 struct HalkalarGorunum: View {
     @Environment(\.widgetFamily) var aile
@@ -289,7 +353,7 @@ struct HalkalarGorunum: View {
     var body: some View {
         switch giris.durum {
         case .girisYok:
-            if aile == .accessoryCircular { Text("—") } else { GirisYok() }
+            if aile == .accessoryCircular { Text("—") } else { GirisYok(tema: giris.tema) }
         case .veri(let v):
             switch aile {
             case .accessoryCircular:
@@ -297,42 +361,9 @@ struct HalkalarGorunum: View {
                     .gaugeStyle(.accessoryCircular)
                     .widgetURL(Ortak.baglanti("/karne.html"))
             case .systemSmall:
-                VStack(spacing: 8) {
-                    Halka(skor: v.ortalama, kalin: 11, yaziBoyu: 26).frame(width: 92, height: 92)
-                    VStack(spacing: 0) {
-                        Text("Başarı ortalaman").font(.system(size: 12, weight: .semibold))
-                        Text(v.olculen > 0 ? "\(v.olculen) konu ölçüldü" : "Henüz ölçülmedi").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .widgetURL(Ortak.baglanti("/karne.html"))
+                HalkaKucuk(v: v, tema: giris.tema)
             default:
-                let n = aile == .systemLarge ? 6 : 4
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Başarı halkaların").font(.system(size: 15, weight: .bold)).foregroundStyle(Renk.lacivert)
-                        Spacer()
-                        Text(v.ortalama.map { "ort. %\($0)" } ?? "").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(Renk.bant(v.ortalama))
-                    }
-                    if v.halkalar.isEmpty {
-                        Text("Her konuda 5 soru çözdükçe halkaların burada dolar.").font(.caption).foregroundStyle(.secondary)
-                        Spacer(minLength: 0)
-                    } else {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: aile == .systemLarge ? 3 : 4), spacing: 10) {
-                            ForEach(v.halkalar.prefix(n), id: \.self) { h in
-                                Link(destination: Ortak.baglanti(h.id.map { "/konu.html?id=" + $0 } ?? "/karne.html")) {
-                                    VStack(spacing: 4) {
-                                        Halka(skor: h.skor, kalin: aile == .systemLarge ? 8 : 6, yaziBoyu: aile == .systemLarge ? 15 : 12)
-                                            .frame(width: aile == .systemLarge ? 68 : 50, height: aile == .systemLarge ? 68 : 50)
-                                        Text(h.ad).font(.system(size: 10, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
-                                            .frame(height: 26, alignment: .top)
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
+                HalkaIzgarasi(v: v, tema: giris.tema, buyuk: aile == .systemLarge)
             }
         }
     }
@@ -340,16 +371,48 @@ struct HalkalarGorunum: View {
 
 struct HalkalarWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Halkalar", provider: HesapSaglayici()) { g in
-            HalkalarGorunum(giris: g).containerBackground(.fill.tertiary, for: .widget)
+        AppIntentConfiguration(kind: "Halkalar", intent: TemaSecimi.self, provider: TemaliSaglayici()) { g in
+            HalkalarGorunum(giris: g).containerBackground(for: .widget) { TemaZemin(tema: g.tema, tur: .halkalar) }
         }
         .configurationDisplayName("Başarı halkaları")
-        .description("Başarı ortalaman ve en son çalıştığın konuların halkaları.")
+        .description("Başarı ortalaman ve en son çalıştığın konuların halkaları. Temasını düzenleyerek seç.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular])
     }
 }
 
 // MARK: - 3) Bugün: soru, doğru, seri
+
+struct BugunKucuk: View {
+    let v: WVeri
+    let tema: WTema
+    @Environment(\.colorScheme) var cs
+    var body: some View {
+        let p = tema.palet(cs)
+        let oranRengi = tema == .site ? Renk.bant(v.bugun.oran) : p.yazi
+        let konuRengi = tema == .site ? p.vurgu : p.yazi
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center) {
+                TemaBaslik(tema: tema, metin: "Bugün", boy: 15)
+                Spacer()
+                if v.seri > 0 { TemaRozet(tema: tema, metin: "\(v.seri) gün", turuncu: true) }
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                Text("\(v.bugun.soru)").font(tema.baslik(38)).foregroundStyle(p.yazi).minimumScaleFactor(0.6).lineLimit(1)
+                    .scaleEffect(x: tema.genis, y: 1, anchor: .leading)
+                    .padding(.trailing, tema == .fotokopi ? CGFloat(String(v.bugun.soru).count) * 9 : 0)
+                Text("soru").font(tema.govde(13)).foregroundStyle(p.soluk)
+            }
+            HStack(spacing: 10) {
+                Text(v.bugun.oran.map { "%\($0) doğru" } ?? "– doğru").foregroundStyle(oranRengi)
+                Text("\(v.bugun.konu) konu").foregroundStyle(konuRengi)
+            }
+            .font(tema.baslik(11.5))
+            Text("YKS'ye \(v.yksGun) gün").font(tema.govde(10.5)).foregroundStyle(p.soluk)
+        }
+        .widgetURL(Ortak.baglanti("/index.html"))
+    }
+}
 
 struct BugunGorunum: View {
     @Environment(\.widgetFamily) var aile
@@ -357,7 +420,7 @@ struct BugunGorunum: View {
     var body: some View {
         switch giris.durum {
         case .girisYok:
-            if aile == .accessoryRectangular { Text("Giriş yap") } else { GirisYok() }
+            if aile == .accessoryRectangular { Text("Giriş yap") } else { GirisYok(tema: giris.tema) }
         case .veri(let v):
             switch aile {
             case .accessoryRectangular:
@@ -368,29 +431,7 @@ struct BugunGorunum: View {
                 }
                 .widgetURL(Ortak.baglanti("/index.html"))
             default:
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Bugün").font(.system(size: 15, weight: .bold)).foregroundStyle(Renk.lacivert)
-                        Spacer()
-                        if v.seri > 0 {
-                            HStack(spacing: 2) { Image(systemName: "flame.fill"); Text("\(v.seri)") }
-                                .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.orange)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    HStack(alignment: .lastTextBaseline, spacing: 4) {
-                        Text("\(v.bugun.soru)").font(.system(size: 38, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
-                        Text("soru").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 8) {
-                        Label(v.bugun.oran.map { "%\($0)" } ?? "–", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(Renk.bant(v.bugun.oran))
-                        Label("\(v.bugun.konu)", systemImage: "book.closed.fill").foregroundStyle(Renk.mavi)
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    Text("YKS'ye \(v.yksGun) gün").font(.system(size: 11)).foregroundStyle(.secondary)
-                }
-                .widgetURL(Ortak.baglanti("/index.html"))
+                BugunKucuk(v: v, tema: giris.tema)
             }
         }
     }
@@ -398,11 +439,11 @@ struct BugunGorunum: View {
 
 struct BugunWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Bugun", provider: HesapSaglayici()) { g in
-            BugunGorunum(giris: g).containerBackground(.fill.tertiary, for: .widget)
+        AppIntentConfiguration(kind: "Bugun", intent: TemaSecimi.self, provider: TemaliSaglayici()) { g in
+            BugunGorunum(giris: g).containerBackground(for: .widget) { TemaZemin(tema: g.tema, tur: .bugun) }
         }
         .configurationDisplayName("Bugün")
-        .description("Bugün kaç soru çözdün, doğru oranın ve serin.")
+        .description("Bugün kaç soru çözdün, doğru oranın ve serin. Temasını düzenleyerek seç.")
         .supportedFamilies([.systemSmall, .accessoryRectangular])
     }
 }
